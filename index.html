@@ -1,4 +1,103 @@
-<!doctype html>
-<html lang="ja"><meta charset="utf-8"><title>準備中</title><body><main>準備中</main>
-<!-- app-version:start --><small id="app-version">v1</small><!-- app-version:end -->
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="男性の合成音声のピッチとフォルマントを変えて聴き比べ、同じ母音の F0〜F3 を波形から調べられます。">
+<title>声の実験室 ｜ フォルマントを聴き比べる</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<svg style="display:none"><symbol id="down" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/></symbol></svg>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#6244cc"/><path d="M7 16v4m5-10v16m6-20v24m6-17v10m5-8v6" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>声の実験室<!-- app-version:start --><small id="app-version">v2</small><!-- app-version:end --></div><button class="compact" id="help">使い方</button></div></header>
+<main class="wrap">
+<noscript>音声を再生するには JavaScript を有効にしてください。</noscript>
+<section class="top"><h1>フォルマントを聴き比べる</h1><p class="muted">声の高さと響きを別々に変えて、同じ母音の周波数を比べてみましょう。</p></section>
+<div id="error" role="alert"></div>
+<div class="grid" inert>
+<section class="panel">
+<div class="source"><svg viewBox="0 0 140 100" id="waves"></svg><blockquote>吾輩は猫である。<br>名前はまだない。</blockquote><small>夏目漱石『吾輩は猫である』冒頭</small></div>
+<div class="player" role="group" aria-label="音声の再生"><div class="pair"><button class="play aa" id="playA">A 原音</button><button class="play primary" id="playB">B 加工後</button></div>
+<button class="play ab" id="both">A → B<span>の順に再生</span></button></div>
+<hr>
+<div class="row"><h2>B の声を調整</h2><span class="status" role="status" id="status">読み込み中</span></div>
+<div class="presets"><button data-set="13,1.16">女性声に寄せる</button><button data-set="0,1">原音に戻す</button><button data-set="0,1.16">フォルマントのみ</button><button data-set="13,1">ピッチのみ</button></div>
+<div class="control">
+<div class="row"><label class="label" for="form">フォルマント</label><output id="fo"></output></div>
+<input id="form" type="range" min="0.75" max="1.4" step=".01" value="1.16">
+<div class="limits"><span>0.75 倍</span><span>響きの変化</span><span>1.40 倍</span></div></div>
+<div class="control"><div class="row"><label class="label" for="pitch">ピッチ</label><output id="po"></output></div>
+<input id="pitch" type="range" min="-4" max="16" value="13" step=".5">
+<div class="limits"><span>−4 半音</span><span>声の高さ</span><span>+16 半音</span></div></div>
+<hr>
+<button class="wide primary" id="save"><svg><use href="#down"/></svg>B を WAV で保存</button>
+<div class="pair" style="margin-top:8px"><button class="compact" id="orig"><svg><use href="#down"/></svg>原音 WAV</button><button class="compact" id="csv"><svg><use href="#down"/></svg>解析 CSV</button></div>
+</section>
+<section class="panel">
+<div class="row head"><h2>スペクトログラム</h2><div class="legend">弱<span class="scale"></span>強　<span style="color:white;text-shadow:0 0 2px #191531,0 0 2px #191531">●</span> F1〜F3 の推定値</div></div>
+<div class="caption aa" id="captionA"><i>A</i>男性の合成音声<span>原音</span></div>
+<div class="track"><canvas id="sa" aria-label="原音のスペクトログラム"></canvas><div class="axis"></div><div class="line"></div></div>
+<div class="caption bb" id="captionB"><i>B</i>加工後<span id="description"></span></div>
+<div class="track"><canvas id="sb" aria-label="加工後のスペクトログラム"></canvas><div class="axis"></div><div class="line"></div></div>
+<div class="ticks"></div><input id="seek" type="range" min="0" max="325" step="1" value="131" aria-label="解析位置（百分の一秒）">
+<div class="row jumpbar"><span class="time"><span id="now">1.31</span> <small>秒 / 3.25 秒</small></span>
+<div class="tags"><button class="jump" data-t="85">猫の「ね」</button><button class="jump" data-t="131">あるの「あ」</button><button class="jump" data-t="280">まだの「だ」</button></div></div>
+<div class="table"><table><thead><tr><th>単位 Hz</th><th>F0</th><th>F1</th><th>F2</th><th>F3</th></tr></thead><tbody><tr class="aa"><th>A 原音</th></tr><tr class="bb"><th>B 加工後</th></tr><tr><th>変化率</th></tr></tbody></table></div>
+<p class="note">グラフを押すと、その時点の数値が表示されます。F0 は声の高さ、F1〜F3 は低い順に並べた共鳴の周波数です。推定できない値は「—」で表示します。</p>
+</section>
+</div>
+<section class="panel env"><div class="row"><h2>選んだ時点のスペクトル包絡</h2><div class="row"><b id="stamp"></b><span class="aa"><i class="dot"></i>原音</span><span class="bb"><i class="dot"></i>加工後</span></div></div>
+<canvas id="plot"></canvas><p class="note">横軸は周波数、縦軸は各曲線の最大値を 0 dB とした相対レベルです。山の位置が右へ動くと、共鳴の周波数が上がっています。</p></section>
+<details class="panel"><summary>加工方法・数値の読み方・音声の出典</summary>
+<h3>ピッチとフォルマント</h3><p>声帯の振動に対応する基本周波数 F0 は、声の高さの目安です。フォルマントは、喉や口の形で決まる共鳴の山です。母音で特に見つけやすく、低い順に F1、F2、F3 と呼びます。「フォルマントのみ」を選ぶと、声の高さをほぼ保ったまま響きが変わります。</p>
+<h3>音声の作り方</h3><p>原文は夏目漱石『吾輩は猫である』の冒頭です。原音は Kokoro-82M v1.0（jm_kumo）で合成した男性声です。音声はすべて 24 kHz、モノラル、16 bit PCM。原音を Praat の自己相関法と WORLD（CheapTrick・D4C）で解析し、5 ms 間隔のパラメータをこのアプリに収録しています。</p>
+<p>声の高さは F0 に 2 の「半音数 ÷ 12」乗を掛けて変えます。響きはスペクトル包絡の周波数軸を一括で伸縮し、出力の 4,800 Hz より上では 12,000 Hz に向けて徐々に元の軸に戻します。WORLD で再合成し、ピークをそろえます。0 半音、1.00 倍の場合は原音をそのまま再生します。女性声に寄せた設定は一例です。個人差や母音による差があり、声の性別を判定するものではありません。</p>
+<h3>解析と誤差</h3><p>A と B の PCM 波形を別々に 12 kHz に変換し、10 ms ごとに再解析します。F0 は正規化相互相関で推定します。この素材向けに約 50〜165 Hz を基準とし、ピッチ設定に応じて探索範囲を変えます。F1〜F3 は有声と推定した部分で、プリエンファシス後の Burg 法による線形予測（LPC、12 次、40 ms 窓）から包絡の山を検出した概算です。背景は 16 ms のハン窓で短時間フーリエ変換した強度です。丸い点は低い方から F1〜F3 の候補です。</p>
+<p>高い声では倍音の間隔が広がるため、山の位置が設定倍率どおりに推定されないことがあります。子音・鼻音・母音の境界では、山が抜けたり、別の山を拾ったりします。母音の中央付近で比較してください。CSV の空欄は推定できなかった箇所です。変化率は丸め前の数値から求めます。</p>
+<h3>クレジット</h3><p>Kokoro-82M（hexgrad、Apache-2.0）／ WORLD（M. Morise）</p>
+<pre>/* ----------------------------------------------------------------- */
+/*           WORLD: High-quality speech analysis,                    */
+/*           manipulation and synthesis system                       */
+/*           developed by M. Morise                                  */
+/*           http://www.kisc.meiji.ac.jp/~mmorise/world/english/     */
+/* ----------------------------------------------------------------- */
+/*                                                                   */
+/*  Copyright (c) 2010  M. Morise                                    */
+/*                                                                   */
+/* All rights reserved.                                              */
+/*                                                                   */
+/* Redistribution and use in source and binary forms, with or        */
+/* without modification, are permitted provided that the following   */
+/* conditions are met:                                               */
+/*                                                                   */
+/* - Redistributions of source code must retain the above copyright  */
+/*   notice, this list of conditions and the following disclaimer.   */
+/* - Redistributions in binary form must reproduce the above         */
+/*   copyright notice, this list of conditions and the following     */
+/*   disclaimer in the documentation and/or other materials provided */
+/*   with the distribution.                                          */
+/* - Neither the name of the M. Morise nor the names of its          */
+/*   contributors may be used to endorse or promote products derived */
+/*   from this software without specific prior written permission.   */
+/*                                                                   */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND            */
+/* CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,       */
+/* INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF          */
+/* MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE          */
+/* DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS */
+/* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,          */
+/* EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,     */
+/* DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON */
+/* ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,   */
+/* OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY    */
+/* OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE           */
+/* POSSIBILITY OF SUCH DAMAGE.                                       */
+/* ----------------------------------------------------------------- */
+</pre></details>
+</main>
+<dialog id="guide"><div class="row"><h2>使い方</h2><button id="close" class="compact">閉じる</button></div>
+<h3>1　同じセリフを聴き比べる</h3><p>「A → B」を押すと、男性の原音と、今の設定で加工した声が続けて流れます。再生中に同じボタンを押すと止まります。</p>
+<h3>2　響きだけを変える</h3><p>「フォルマントのみ」を選び、倍率を上下させて B を再生してください。「ピッチのみ」に切り替えると、音の高さを変えたときとの違いがわかります。</p>
+<h3>3　同じ母音を比べる</h3><p>「あるの『あ』」を押し、F1〜F3 の表と下のグラフを見てください。スペクトログラムをドラッグすると、10 ms ごとに調べられます。再生が終わると選んだ位置に戻ります。</p>
+<h3>4　結果を持ち帰る</h3><p>「B を WAV で保存」で加工音声を、「解析 CSV」で全時点の推定値を保存できます。音声の加工と解析はお使いの端末の中で行います。</p></dialog>
+<script src="dsp.js"></script>
+<script src="analysis.js"></script>
+<script src="app.js"></script>
 </body></html>
